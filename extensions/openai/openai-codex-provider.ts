@@ -10,7 +10,10 @@ import {
   type OAuthCredential,
 } from "openclaw/plugin-sdk/provider-auth";
 import { buildOauthProviderAuthResult } from "openclaw/plugin-sdk/provider-auth";
-import { loginOpenAICodexOAuth } from "openclaw/plugin-sdk/provider-auth-login";
+import {
+  loginOpenAICodexDeviceCode,
+  loginOpenAICodexOAuth,
+} from "openclaw/plugin-sdk/provider-auth-login";
 import {
   DEFAULT_CONTEXT_TOKENS,
   normalizeModelCompat,
@@ -179,6 +182,28 @@ async function runOpenAICodexOAuth(ctx: ProviderAuthContext) {
     return { profiles: [] };
   }
 
+  return buildOpenAICodexAuthResult(creds);
+}
+
+async function runOpenAICodexDeviceCode(ctx: ProviderAuthContext) {
+  let creds;
+  try {
+    creds = await loginOpenAICodexDeviceCode({
+      prompter: ctx.prompter,
+      runtime: ctx.runtime,
+      openUrl: ctx.openUrl,
+    });
+  } catch {
+    return { profiles: [] };
+  }
+  if (!creds) {
+    return { profiles: [] };
+  }
+
+  return buildOpenAICodexAuthResult(creds);
+}
+
+function buildOpenAICodexAuthResult(creds: { access: string; refresh: string; expires: number; email?: string }) {
   const identity = resolveCodexAuthIdentity({
     accessToken: creds.access,
     email: typeof creds.email === "string" ? creds.email : undefined,
@@ -214,17 +239,32 @@ export function buildOpenAICodexProviderPlugin(): ProviderPlugin {
         label: "ChatGPT OAuth",
         hint: "Browser sign-in",
         kind: "oauth",
+        wizard: {
+          choiceId: "openai-codex-browser",
+          choiceLabel: "OpenAI Codex (browser sign-in)",
+          choiceHint: "Browser sign-in",
+          groupId: "openai-codex",
+          groupLabel: "OpenAI Codex",
+          groupHint: "ChatGPT OAuth",
+        },
         run: async (ctx) => await runOpenAICodexOAuth(ctx),
       },
-    ],
-    wizard: {
-      setup: {
-        choiceId: "openai-codex",
-        choiceLabel: "OpenAI Codex (ChatGPT OAuth)",
-        choiceHint: "Browser sign-in",
-        methodId: "oauth",
+      {
+        id: "code",
+        label: "ChatGPT device code",
+        hint: "Headless or remote sign-in",
+        kind: "device_code",
+        wizard: {
+          choiceId: "openai-codex-code",
+          choiceLabel: "OpenAI Codex (device code)",
+          choiceHint: "Headless or remote sign-in",
+          groupId: "openai-codex",
+          groupLabel: "OpenAI Codex",
+          groupHint: "ChatGPT OAuth",
+        },
+        run: async (ctx) => await runOpenAICodexDeviceCode(ctx),
       },
-    },
+    ],
     catalog: {
       order: "profile",
       run: async (ctx) => {

@@ -28,7 +28,7 @@ function createAuthChoiceProvider(params: {
   label: string;
   methodId: string;
   methodLabel: string;
-  kind: "oauth" | "api_key" | "custom";
+  kind: "oauth" | "api_key" | "device_code" | "custom";
 }) {
   return {
     id: params.providerId,
@@ -42,7 +42,9 @@ function createAuthChoiceProvider(params: {
             ? "Paste key"
             : params.kind === "custom"
               ? "No auth"
-              : "Browser sign-in",
+              : params.kind === "device_code"
+                ? "Device code sign-in"
+                : "Browser sign-in",
         kind: params.kind,
         run: runAuthMethodMock,
       },
@@ -122,6 +124,13 @@ describe("provider auth-choice contract", () => {
         methodId: "local",
         methodLabel: "Local",
         kind: "custom",
+      }),
+      createAuthChoiceProvider({
+        providerId: "demo-device-provider",
+        label: "Demo Device Provider",
+        methodId: "code",
+        methodLabel: "Code",
+        kind: "device_code",
       }),
     ];
 

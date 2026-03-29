@@ -13,6 +13,8 @@ import type {
 
 type LoginOpenAICodexOAuth =
   (typeof import("openclaw/plugin-sdk/provider-auth-login"))["loginOpenAICodexOAuth"];
+type LoginOpenAICodexDeviceCode =
+  (typeof import("openclaw/plugin-sdk/provider-auth-login"))["loginOpenAICodexDeviceCode"];
 type GithubCopilotLoginCommand =
   (typeof import("openclaw/plugin-sdk/provider-auth-login"))["githubCopilotLoginCommand"];
 type CreateVpsAwareHandlers =
@@ -23,6 +25,7 @@ type ListProfilesForProvider =
   typeof import("openclaw/plugin-sdk/provider-auth").listProfilesForProvider;
 
 const loginOpenAICodexOAuthMock = vi.hoisted(() => vi.fn<LoginOpenAICodexOAuth>());
+const loginOpenAICodexDeviceCodeMock = vi.hoisted(() => vi.fn<LoginOpenAICodexDeviceCode>());
 const githubCopilotLoginCommandMock = vi.hoisted(() => vi.fn<GithubCopilotLoginCommand>());
 const ensureAuthProfileStoreMock = vi.hoisted(() => vi.fn<EnsureAuthProfileStore>());
 const listProfilesForProviderMock = vi.hoisted(() => vi.fn<ListProfilesForProvider>());
@@ -32,6 +35,7 @@ vi.mock("openclaw/plugin-sdk/provider-auth-login", async (importOriginal) => {
   return {
     ...actual,
     loginOpenAICodexOAuth: loginOpenAICodexOAuthMock,
+    loginOpenAICodexDeviceCode: loginOpenAICodexDeviceCodeMock,
     githubCopilotLoginCommand: githubCopilotLoginCommandMock,
   };
 });
@@ -150,6 +154,7 @@ function installSharedAuthProfileStoreHooks(state: { authStore: AuthProfileStore
 
   afterEach(() => {
     loginOpenAICodexOAuthMock.mockReset();
+    loginOpenAICodexDeviceCodeMock.mockReset();
     githubCopilotLoginCommandMock.mockReset();
     ensureAuthProfileStoreMock.mockReset();
     listProfilesForProviderMock.mockReset();
@@ -205,6 +210,31 @@ export function describeOpenAICodexProviderAuthContract() {
           refresh: "refresh-token",
           expires: 1_700_000_000_000,
           email: "user@example.com",
+        }),
+      );
+    });
+
+    it("keeps device code auth results provider-owned", async () => {
+      const provider = getProvider();
+      loginOpenAICodexDeviceCodeMock.mockResolvedValueOnce({
+        email: "device-user@example.com",
+        refresh: "refresh-token",
+        access: "access-token",
+        expires: 1_700_000_000_000,
+      });
+
+      const method = provider.auth.find((entry) => entry.kind === "device_code");
+      expect(method).toBeDefined();
+
+      const result = await method?.run(buildAuthContext() as never);
+
+      expect(result).toEqual(
+        buildOpenAICodexOAuthResult({
+          profileId: "openai-codex:device-user@example.com",
+          access: "access-token",
+          refresh: "refresh-token",
+          expires: 1_700_000_000_000,
+          email: "device-user@example.com",
         }),
       );
     });
